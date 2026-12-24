@@ -62,14 +62,14 @@ Crie um arquivo `.env` na mesma pasta do `docker-compose.yml`. Você pode copiar
 
 ### Assistente do dashboard (opcional)
 
-Bolinha flutuante nas páginas `/dashboard/instances` e `/dashboard/instance`. Só aparece com `ENABLED=true`. Sem API key = templates/FAQ. Com key = híbrido (templates + LLM).
+Bolinha flutuante nas páginas `/dashboard/instances` e `/dashboard/instance`. Só aparece com `ENABLED=true`. Sem API key = templates/FAQ. Com key = **sempre consulta o LLM** (padrão Grok/xAI) para montar e converter JSON.
 
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `KIRAGO_ASSISTANT_ENABLED` | `false` | `true`/`1` mostra a bolinha do assistente |
-| `KIRAGO_ASSISTANT_PROVIDER` | `groq` | Nome do provedor (minúsculo): `groq` (Groq Cloud), `openai` (OpenAI) ou `anthropic` (Anthropic Claude) |
-| `KIRAGO_ASSISTANT_API_KEY` | — | Key do provedor escolhido (fica só no servidor; nunca no browser) |
-| `KIRAGO_ASSISTANT_MODEL` | conforme provider | Ex.: Groq `llama-3.3-70b-versatile`, OpenAI `gpt-4o-mini`, Anthropic `claude-sonnet-4-20250514` |
+| `KIRAGO_ASSISTANT_PROVIDER` | `grok` | `grok`/`xai` (xAI Grok), `groq`, `openai` ou `anthropic` |
+| `KIRAGO_ASSISTANT_API_KEY` | — | Key do provedor (só no servidor; nunca no browser). Para Grok: key em https://console.x.ai |
+| `KIRAGO_ASSISTANT_MODEL` | conforme provider | Ex.: Grok `grok-3-mini`, Groq `llama-3.3-70b-versatile`, OpenAI `gpt-4o-mini`, Anthropic `claude-sonnet-4-20250514` |
 
 APIs admin (header `Authorization: ADMIN_TOKEN`): `GET /admin/assistant/status`, `POST /admin/assistant/chat`.
 
@@ -121,6 +121,24 @@ KIRAGO_GLOBAL_WEBHOOK_EVENTS=Message,GroupMessage,Connected,Disconnected,ReadRec
 | `KIRAGO_PROXY_FAILOPEN` | `false` | Ao detectar falha no proxy, desativa-o e reconecta direto pela VPS |
 | `KIRAGO_PROXY_FAILOPEN_COOLDOWN_SECONDS` | `300` | Cooldown (segundos) entre tentativas de fail-open por sessão |
 
+#### KiraGo Proxy (app no celular)
+
+Faz a sessão WhatsApp sair pelo **IP do celular** (cliente ciente e de acordo). No painel: **Proxy → KiraGo Proxy — app no celular**, depois **Instalar app → APK**.
+
+No **EasyPanel / Portainer** (só HTTPS do subdomínio), o celular conecta em `wss://SEU-HOST/mobile-proxy/tunnel`. Com o túnel em `127.0.0.1`, a imagem sobe o relay **dentro do mesmo container**.
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `KIRAGO_MOBILE_PROXY_SOCKS` | `127.0.0.1:1080` | Endereço SOCKS5 que a API usa (`proxy_url`) |
+| `KIRAGO_MOBILE_PROXY_STATUS` | `http://127.0.0.1:9878` | HTTP de status do relay (painel) |
+| `KIRAGO_MOBILE_PROXY_TUNNEL` | `127.0.0.1:8787` | TCP do relay (bridge WSS → túnel) |
+| `KIRAGO_MOBILE_PROXY_TUNNEL_HOST` | — | Host público no QR (senão usa o Host da URL do painel) |
+| `KIRAGO_MOBILE_PROXY_TUNNEL_PORT` | `8787` | Porta TCP (uso local/LAN) |
+| `KIRAGO_MOBILE_PROXY_WS_PATH` | `/mobile-proxy/tunnel` | Path WSS no HTTPS público |
+| `KIRAGO_MOBILE_PROXY_EMBEDDED` | auto | `true`/`false` força ligar/desligar o relay embutido |
+
+**API:** `GET/POST /session/proxy/mobile`. **Download do APK:** `{BASE_URL}/downloads/kirago-proxy.apk`.
+
 #### Pools Webshare (admin)
 
 Na **lista de instâncias** (login admin), abra **Pools Webshare** para cadastrar uma ou mais contas [Webshare](https://www.webshare.io/):
@@ -142,6 +160,7 @@ No dashboard, abra a instância → **Proxy**:
 | Modo | O que você faz |
 |---|---|
 | **Webshare (pool)** | Selecione um **pool nomeado** cadastrado pelo admin (ou informe API key direto, se preferir). O KiraGo escolhe um proxy da lista Webshare automaticamente. |
+| **KiraGo Proxy (app)** | Baixe o APK em **Instalar app**, leia o **QR** no celular e salve. A sessão sai pelo IP do aparelho. |
 | **Manual** | Informe host, porta, usuário e senha (SOCKS5 ou HTTP). |
 
 **Compartilhar pool (legado):** instâncias ainda podem referenciar pool de outra instância via `source_user_id`; o modo recomendado é usar **pools nomeados** no admin.
@@ -216,6 +235,7 @@ Content-Type: application/json
 | POST | `/session/disconnect` | Desconectar |
 | POST | `/session/logout` | Logout completo |
 | POST | `/session/pairphone` | Parear por número de telefone |
+| GET | `/session/pairphone` | Código de pareamento atual (após refresh) |
 | GET/POST | `/session/history` | Solicitar sincronização de histórico |
 
 ### Webhook (por instância)
@@ -249,6 +269,7 @@ No painel: card **Webhooks** na instância → **Gerenciar Webhooks** (lista + f
 | POST | `/chat/send/video` | Vídeo |
 | POST | `/chat/send/document` | Documento |
 | POST | `/chat/send/sticker` | Sticker |
+| GET | `/chat/sticker-pack?id=` | Consultar pacote de figurinhas |
 | POST | `/chat/send/gif` | GIF |
 | POST | `/chat/send/location` | Localização |
 | POST | `/chat/send/contact` | Contato |
@@ -362,8 +383,11 @@ No painel: card **Webhooks** na instância → **Gerenciar Webhooks** (lista + f
 | POST/GET/DELETE | `/session/hmac/config` | Configuração de HMAC por sessão |
 | POST | `/session/proxy` | Configurar proxy manual de saída |
 | POST | `/session/proxy/webshare` | Ativar Webshare (`pool_id`, `enable`, `force_rotate`, …) |
+| GET/POST | `/session/proxy/mobile` | Status / ativar KiraGo Proxy (app no celular) |
 | GET | `/session/proxy/pool-config` | Listar pools Webshare disponíveis e pool atual da instância |
 | POST | `/session/proxy/test` | Testar proxy |
+| GET | `/mobile-proxy/tunnel` | WebSocket do app (HTTPS EasyPanel/Portainer) |
+| GET | `/downloads/kirago-proxy.apk` | Download do APK KiraGo Proxy |
 | GET/POST | `/session/skip` | Configurar eventos ignorados |
 
 ### Admin
@@ -446,8 +470,11 @@ Abaixo, **o que cada evento seria** na prática — o que você está assinando 
 
 | Evento | O que é este evento |
 |---|---|
-| `Message` | Aviso de **mensagem em chat individual** (texto, áudio, imagem, vídeo, documento, sticker, localização, etc.) — recebida ou enviada pelo número conectado. |
+| `Message` | Aviso de **mensagem em chat individual** (texto, áudio, imagem, vídeo, documento, sticker, localização, etc.) — recebida ou enviada pelo número conectado. **Não inclui** posts de canais (`@newsletter`). |
 | `GroupMessage` | Aviso de **mensagem em grupo** — o mesmo tipo de conteúdo da `Message`, mas em conversa de grupo. |
+| `ScheduledMessagePost` | Aviso de que uma **mensagem agendada** foi registrada (ainda sem o conteúdo revelado). |
+| `ScheduledMessageReveal` | Aviso de que a **chave da mensagem agendada** chegou; o conteúdo revelado segue como `Message` ou `GroupMessage`. |
+| `NewsletterMessage` | Aviso de **post/mensagem em canal** (newsletter). Ative na setagem do webhook se quiser receber conteúdo de canais. |
 | `UndecryptableMessage` | Aviso de que **chegou uma mensagem**, mas o KiraGo **não conseguiu ler/descriptografar** o conteúdo (útil para log e suporte). |
 | `Receipt` | Aviso de **confirmação de entrega/leitura** (equivalente ao `ReadReceipt`; nome legado na API). |
 | `ReadReceipt` | Aviso de que o contato **visualizou/leu** sua mensagem no chat individual (tique azul). |
@@ -487,6 +514,7 @@ Abaixo, **o que cada evento seria** na prática — o que você está assinando 
 | `QRTimeout` | Aviso de que o **QR expirou** e é preciso gerar outro. |
 | `PairSuccess` | Aviso de que o **pareamento por código/número** deu certo. |
 | `PairError` | Aviso de **falha** no pareamento por código/número. |
+| `PairCodeRefresh` | Aviso de que o WhatsApp pediu **código novo** no pareamento por número. O painel e `GET /session/pairphone` passam a mostrar o código atualizado. |
 | `QRScannedWithoutMultidevice` | Aviso de que alguém escaneou o QR em um celular **sem suporte a multidevice** (pareamento pode falhar). |
 
 ### Presença (online / digitando)
@@ -530,6 +558,7 @@ Abaixo, **o que cada evento seria** na prática — o que você está assinando 
 
 | Evento | O que é este evento |
 |---|---|
+| `NewsletterMessage` | Aviso de **post/mensagem publicada** em um canal (`@newsletter`). Não sai mais como `Message` privado. |
 | `NewsletterJoin` | Aviso de que o número **passou a seguir** um canal do WhatsApp. |
 | `NewsletterLeave` | Aviso de que o número **deixou de seguir** um canal. |
 | `NewsletterMuteChange` | Aviso de que um canal foi **silenciado ou reativado**. |

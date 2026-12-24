@@ -4,6 +4,64 @@ Notas de versão do KiraGo para **assinantes** — o que mudou no produto, no pa
 
 Cada release também pode ser consultada em [GitHub — Kira-Go](https://github.com/luiis716/Kira-Go/releases).
 
+## [1.19] - 2026-12-24
+
+### O que há de novo 🚀
+
+**KiraGo 1.19 — Motor WhatsApp v1060380832, código de pareamento atualizado e mensagens agendadas**
+
+#### Principais melhorias
+
+- **Motor WhatsApp (whatsmeow)** atualizado para `64f7de6` — cliente alinhado ao WhatsApp Web **v1060380832**.
+- **Pareamento por número** — quando o celular pede código novo, o KiraGo gera outro automaticamente (exceto se o WhatsApp exigir ação manual). O código atual aparece em `GET /session/status`, `GET /session/pairphone` e no painel.
+- **Webhook `PairCodeRefresh`** — avisa que o código de pareamento mudou.
+- **Mensagens agendadas** — eventos `ScheduledMessagePost` e `ScheduledMessageReveal`; o conteúdo revelado volta como `Message`/`GroupMessage` já descriptografado.
+- **Canais** — posts agendados de newsletter são abertos antes de chegar no webhook.
+- **Pacote de figurinhas** — `GET /chat/sticker-pack?id=...` consulta o pack; webhooks de sticker pack incluem `sticker_pack_id`.
+- **Versão do motor** — `GET /health` e `GET /session/status` mostram o commit do whatsmeow e a versão do WhatsApp Web.
+
+### Como atualizar ♻️
+
+```bash
+docker pull ggdadds/kirago:1.19
+# ou
+docker pull ggdadds/kirago:latest
+```
+
+Reinicie o container e confira `GET /health` (`version` ≈ `1.19`, `whatsapp_web` = `1060380832`, `update_available: false`).
+
+---
+
+## [1.18] - 2026-12-11
+
+### O que há de novo 🚀
+
+**KiraGo 1.18 — Motor WhatsApp v1054751086 e estabilidade de sessão**
+
+#### Principais melhorias
+
+- **Motor WhatsApp (whatsmeow)** atualizado para `c9d56b9` — cliente alinhado ao WhatsApp Web **v1054751086**.
+- **Mensagens envolvidas** — unwrap de spoiler, audio sticker, @grupo, bot forwarded (webhooks veem o conteúdo real).
+- **Menos ruído de retry** — não pede ao phone mensagens `sender_drop` / view_once intencionais; ignora decrypt falho no Meta AI side chat.
+- **Download de mídia** — para após hash/MAC errado; trata mídia “plain” quando hash enc == hash plain; suporte a group history bundle.
+- **App state** — não sobrescreve keys existentes com data diferente; erros de MAC com key ID.
+- **Sessão** — trata `stream:error` após close; keepalive sem spam de ping/pong; unified-session serializado.
+- **Grupos** — `/group/create` aceita `member_share_group_history_mode` (`admin_share` / `all_member_share`).
+- **Migration 34** — sobe Postgres sem coluna `proxy_webshare_api_key` (cria colunas de proxy antes do backfill).
+- **Proxy APK 0.8.3** — FGS `specialUse`, restore ao abrir o app, versão no painel via `/downloads/kirago-proxy.version`.
+
+### Como atualizar ♻️
+
+```bash
+docker pull ggdadds/kirago:1.18
+# ou
+docker pull ggdadds/kirago:latest
+```
+
+Reinicie o container e confira `GET /health` (`version` ≈ `1.18`, `update_available: false`).
+
+---
+
 ## [1.17] - 2026-11-07
 
 ### O que há de novo 🚀
@@ -12,6 +70,7 @@ Cada release também pode ser consultada em [GitHub — Kira-Go](https://github.
 
 #### Principais melhorias
 
+- **Fix migration 34** — sobe Postgres sem a coluna `proxy_webshare_api_key` (cria as colunas de proxy antes do backfill webshare).
 - **KiraGo Proxy** — modo de proxy no painel (junto com Webshare e manual) para a sessão WhatsApp sair pelo **IP do celular** do cliente, com consentimento.
 - **QR no painel** — o celular lê o QR e conecta sozinho (sem ficar digitando host/token).
 - **EasyPanel / Portainer** — no HTTPS do subdomínio o app usa `wss://…/mobile-proxy/tunnel` (sem abrir porta TCP extra).
@@ -40,6 +99,14 @@ Cada release também pode ser consultada em [GitHub — Kira-Go](https://github.
 - Tráfego em tempo real, WSS no subdomínio público e keepalive.
 - **Auto-reconnect** se cair a rede do celular; restaura túneis se o Android matar o app ou após reiniciar o aparelho.
 - Aviso de **segundo plano** só aparece se o Android restringir o app; some depois de permitir (evita desligar de madrugada).
+- **Samsung / One UI** — watchdog por alarme, Wi‑Fi lock e atalho para tirar o app de “Apps hibernando” / sono profundo (mesmo no carregador o Samsung pode matar o processo à noite).
+- **APK 0.8.3** — ao abrir o app religa os túneis (antes só no cold start); persistência `commit`; watchdog a cada ~5 min + backup; restore no start do processo e quickboot Samsung.
+- **Foreground Service reforçado** — tipo `specialUse` (sem timeout do `dataSync`), `startForeground` em todo ciclo (não só `notify`), notificação ongoing; Samsung em “apps hibernando” ainda restringe FGS — tire da hibernação.
+- **Botão copiar (`cta_copy`)** — `messageParamsJSON` válido (`{}`) e `id` automático no CTA; corrige mensagem que aparecia só no WhatsApp Web e sumia no celular.
+- **Assistente do painel** — prompt reforçado (copy ≠ PIX), **sempre consulta Grok/xAI** quando há API key, converte JSON colado (ex. cta_copy → PixPayment), textarea + timeout pra não travar.
+- **CTAs mistos (url+copy+call)** — normaliza `phoneNumber`→`phone_number` e envia `deviceListMetadataVersion=2` (aparecia só no Web).
+- **Assistente com memória** — guarda o último JSON da conversa; “chave / valor / empresa e cpf” atualiza o PIX sem recomeçar do zero (funciona mesmo sem API key).
+- **CTAs mobile** — `messageParamsJSON` com `templateId` + título no `Header` (mistura url/copy/call deixava de aparecer no celular mesmo com API `Sent`).
 
 #### Servidor / Docker
 
@@ -304,7 +371,7 @@ Reinicie o container e confira `GET /health` (`version` ≈ `1.13`, `update_avai
 - **Assistente KiraGo** (bolinha em `/dashboard/instances` e `/dashboard/instance`):
   - ligado por `KIRAGO_ASSISTANT_ENABLED=true`;
   - sem key: templates/FAQ (botões, webview, PIX, lista, carrossel…);
-  - com `KIRAGO_ASSISTANT_API_KEY`: híbrido + LLM (`groq` | `openai` | `anthropic`).
+  - com `KIRAGO_ASSISTANT_API_KEY`: **sempre LLM** (padrão `grok`/xAI; também `groq` | `openai` | `anthropic`) — converte JSON colado (copy↔PIX etc.).
 
 #### Grupos
 
